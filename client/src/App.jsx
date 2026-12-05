@@ -21,7 +21,7 @@ function App() {
   const [formError, setFormError] = useState('');
   // True while the add-product request is running, to disable the button
   const [submitting, setSubmitting] = useState(false);
-  // Error message from a stock in/out action (for example "Insufficient stock")
+  // Error message from a stock in/out or delete action
   const [stockError, setStockError] = useState('');
 
   // Fetches the product list from the API and stores it in state
@@ -133,6 +133,31 @@ function App() {
     }
   }
 
+  // Deletes one product by its id
+  async function deleteProduct(id) {
+    // Ask the user to confirm; confirm returns true (OK) or false (Cancel)
+    if (!window.confirm('Delete this product?')) return;
+
+    // Clear any old stock/delete error before trying again
+    setStockError('');
+    try {
+      // Send a DELETE request to /api/products/<id>
+      const res = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+      // Read the API's JSON reply
+      const data = await res.json();
+      // If the API refused (for example "Product not found"), show its message
+      if (!data.success) {
+        setStockError(data.message);
+        return;
+      }
+      // Success: reload the list so the deleted row disappears
+      loadProducts();
+    } catch (err) {
+      // Network failure, such as the server being down
+      setStockError('Could not reach the server');
+    }
+  }
+
   // While the first load is running, show only a loading message
   if (loading) return <p>Loading...</p>;
 
@@ -158,7 +183,7 @@ function App() {
 
       {/* Show the load error only if there is one */}
       {loadError && <p style={{ color: 'red' }}>{loadError}</p>}
-      {/* Show the stock error only if there is one */}
+      {/* Show the stock/delete error only if there is one */}
       {stockError && <p style={{ color: 'red' }}>{stockError}</p>}
 
       {/* If there are no products, show a message; otherwise show the table */}
@@ -172,7 +197,7 @@ function App() {
               <th>SKU</th>
               <th>Price</th>
               <th>Quantity</th>
-              <th>Stock</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -185,9 +210,10 @@ function App() {
                 <td>{p.price}</td>
                 <td>{p.quantity}</td>
                 <td>
-                  {/* Arrow functions so changeStock only runs on click, not on render */}
+                  {/* Arrow functions so these only run on click, not on render */}
                   <button onClick={() => changeStock(p._id, 'stock-in')}>+ Stock</button>{' '}
-                  <button onClick={() => changeStock(p._id, 'stock-out')}>- Stock</button>
+                  <button onClick={() => changeStock(p._id, 'stock-out')}>- Stock</button>{' '}
+                  <button onClick={() => deleteProduct(p._id)}>Delete</button>
                 </td>
               </tr>
             ))}
